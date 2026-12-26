@@ -24,6 +24,7 @@ button:disabled{opacity:.5}
 :focus-visible{outline:3px solid var(--flag)}
 p{color:var(--soft)}
 summary{cursor:pointer;padding:6px 0}
+a{color:var(--go)}
 </style>
 </head>
 <body>
@@ -50,7 +51,7 @@ summary{cursor:pointer;padding:6px 0}
 
 <h2>Tots els esborranys en un document</h2>
 <p>A geocaching.com, inicia la sessió, obre els Drafts, selecciona i copia la llista i enganxa-la aquí. També pots triar el fitxer geocache_visits.txt del teu GPS.</p>
-<label for="fit">Fitxer del GPS (opcional)</label><input type="file" id="fit" accept=".txt">
+<label for="fit">Fitxer CSV dels Drafts o geocache_visits.txt</label><input type="file" id="fit" accept=".txt,.csv">
 <label for="drafts">Esborranys</label><textarea id="drafts" rows="6"></textarea>
 <div id="llista"></div>
 <button id="tots">Genera tots els registres</button>
@@ -120,7 +121,12 @@ $("fit").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 const b=new Uint8Array(await f.arrayBuffer());
 $("drafts").value=new TextDecoder(b[1]===0||b[0]===255?"utf-16le":"utf-8").decode(b);mostra()};
 function llegeix(t){
- const L=t.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),o=[];
+ const L=t.replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean),o=[];
+ if(L[0]&&L[0].includes("codi_GC")){
+  const camps=l=>l.split(";").length>1?[...l.matchAll(/(?:^|;)(?:"((?:[^"]|"")*)"|([^;]*))/g)].map(m=>(m[1]??m[2]).replace(/""/g,'"')):[];
+  const h=camps(L[0]);
+  return L.slice(1).map(l=>{const v=camps(l),g=n=>v[h.indexOf(n)]||"",d=g("data").split("/");
+   return{nom:g("nom"),codi:g("codi_GC"),tipus:g("tipus_registre"),data:d[1]+"/"+d[0],hora:g("hora")}}).filter(c=>c.nom&&c.tipus&&c.tipus!=="Disabled")}
  L.forEach((l,i)=>{
   let m=l.match(/^(Found it|Attended|Didn['’]t find it): (\d+)\/(\d+)\/\d+/);
   if(m&&L[i+1])o.push({nom:L[i+1],tipus:m[1],data:m[3]+"/"+m[2]});
@@ -134,7 +140,9 @@ function mostra(){
   const d=document.createElement("details"),s=document.createElement("summary"),a=document.createElement("textarea");
   s.textContent=c.nom+" · "+c.data;a.rows=4;a.placeholder="Comentaris d’altres o notes vostres (opcional)";
   a.setAttribute("aria-label",a.placeholder+" · "+c.nom);
-  a.oninput=()=>c.extra=a.value.slice(0,1500);d.append(s,a);return d}));
+  a.oninput=()=>c.extra=a.value.slice(0,1500);d.append(s);
+  if(/^GC\w+$/.test(c.codi||c.nom)){const l=document.createElement("a");l.href="https://coord.info/"+(c.codi||c.nom);l.target="_blank";l.rel="noopener";l.textContent="Obre el catxé a geocaching.com";d.append(l)}
+  d.append(a);return d}));
  $("estat2").textContent=llista.length?llista.length+" entrades llegides. Obre’n una per afegir-hi comentaris.":""}
 $("drafts").oninput=mostra;
 $("tots").onclick=async()=>{
